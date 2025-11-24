@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lista de Tarefas Elegante</title>
+    <style>
+        /* --- ESTILOS GERAIS --- */
+        body {
+            font-family: 'Arial', sans-serif;
+            background-color: #f4f7f6;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            padding: 50px 20px;
+            margin: 0;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 500px;
+            background-color: #ffffff;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 28px;
+            border-bottom: 3px solid #007bff;
+            padding-bottom: 10px;
+            display: inline-block;
+        }
+        
+        .header-container {
+            text-align: center;
+        }
+
+        /* --- ESTILOS DE ENTRADA (INPUT) --- */
+        .input-area {
+            display: flex;
+            margin-bottom: 25px;
+        }
+
+        #taskInput {
+            flex-grow: 1;
+            padding: 12px 15px;
+            border: 2px solid #ccc;
+            border-radius: 8px 0 0 8px;
+            font-size: 16px;
+        }
+
+        #addButton {
+            padding: 12px 20px;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 0 8px 8px 0;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+        }
+
+        #addButton:hover {
+            background-color: #0056b3;
+        }
+        
+        /* --- ESTILOS DA LISTA (TAREFAS) --- */
+        #taskList {
+            list-style: none;
+            padding: 0;
+        }
+
+        .task-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            background-color: #f9f9f9;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+            transition: background-color 0.3s;
+        }
+
+        .task-item.completed {
+            background-color: #e6ffe6;
+            opacity: 0.7;
+        }
+
+        .task-text {
+            flex-grow: 1;
+            font-size: 16px;
+            color: #444;
+            cursor: pointer; /* Indica que é clicável */
+            padding-right: 15px;
+        }
+
+        .task-item.completed .task-text {
+            text-decoration: line-through;
+            color: #888;
+        }
+
+        .task-actions button {
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 18px;
+            margin-left: 10px;
+            padding: 5px;
+        }
+
+        .complete-btn { color: #28a745; }
+        .delete-btn { color: #dc3545; }
+        
+        /* --- ESTILOS DO SUB-NÍVEL DE DETALHES --- */
+        #detail-view {
+            display: none; /* Inicia oculto */
+            padding: 20px 0;
+        }
+
+        #detailTitle {
+            text-align: center;
+            font-size: 24px;
+            color: #007bff;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+
+        #descriptionInput {
+            width: 100%;
+            height: 150px;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 16px;
+            resize: vertical;
+            margin-bottom: 15px;
+        }
+
+        .detail-actions button {
+            padding: 10px 15px;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        #saveButton {
+            background-color: #28a745;
+            color: white;
+            border: none;
+            margin-right: 10px;
+        }
+
+        #backButton {
+            background-color: #6c757d;
+            color: white;
+            border: none;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div id="main-view">
+            <div class="header-container">
+                <h1>Lista de Tarefas</h1>
+            </div>
+            
+            <div class="input-area">
+                <input type="text" id="taskInput" placeholder="Adicionar nova tarefa...">
+                <button id="addButton">Adicionar</button>
+
+            </div>
+
+            <ul id="taskList">
+                </ul>
+        </div>
+        
+        <div id="detail-view">
+            <div class="header-container">
+                <h2 id="detailTitle"></h2> </div>
+            
+            <label for="descriptionInput">Descrição da Tarefa:</label>
+            <textarea id="descriptionInput" placeholder="Insira aqui uma descrição detalhada para esta tarefa..."></textarea>
+            
+            <div class="detail-actions">
+                <button id="saveButton">Salvar Descrição</button>
+                <button id="backButton">Voltar à Lista</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const taskInput = document.getElementById('taskInput');
+        const addButton = document.getElementById('addButton');
+        const taskList = document.getElementById('taskList');
+        
+        const mainView = document.getElementById('main-view');
+        const detailView = document.getElementById('detail-view');
+        const detailTitle = document.getElementById('detailTitle');
+        const descriptionInput = document.getElementById('descriptionInput');
+        const saveButton = document.getElementById('saveButton');
+        const backButton = document.getElementById('backButton');
+        
+        let currentTaskId = null; // Armazena o ID da tarefa que estamos visualizando
+
+        // --- GESTÃO DE DADOS (LOCAL STORAGE) ---
+        
+        /**
+         * Salva dados no localStorage. Usamos o texto da tarefa como chave para a descrição.
+         * @param {string} taskId - O texto único da tarefa.
+         * @param {string} description - O texto da descrição.
+         */
+        function saveDescription(taskId, description) {
+            localStorage.setItem(taskId, description);
+        }
+
+        /**
+         * Carrega a descrição do localStorage.
+         * @param {string} taskId - O texto único da tarefa.
+         * @returns {string} A descrição salva ou string vazia.
+         */
+        function loadDescription(taskId) {
+            return localStorage.getItem(taskId) || '';
+        }
+        
+        /**
+         * Remove a descrição quando a tarefa é excluída.
+         * @param {string} taskId - O texto único da tarefa.
+         */
+        function deleteDescription(taskId) {
+            localStorage.removeItem(taskId);
+        }
+
+        // --- GESTÃO DE VISUALIZAÇÃO ---
+        
+        /**
+         * Alterna entre a visualização da lista principal e a tela de detalhes.
+         * @param {string} view - 'main' ou 'detail'.
+         */
+        function switchView(view) {
+            if (view === 'detail') {
+                mainView.style.display = 'none';
+                detailView.style.display = 'block';
+            } else {
+                detailView.style.display = 'none';
+                mainView.style.display = 'block';
+            }
+        }
+
+        // --- FUNÇÃO PARA CRIAR E RENDERIZAR UMA TAREFA ---
+        function createTaskElement(taskText) {
+            const listItem = document.createElement('li');
+            listItem.className = 'task-item';
+            
+            // O texto da tarefa serve como um ID único para o localStorage
+            const taskId = taskText; 
+
+            const taskTextElement = document.createElement('span');
+            taskTextElement.className = 'task-text';
+            taskTextElement.textContent = taskText;
+
+            const actionsDiv = document.createElement('div');
+            actionsDiv.className = 'task-actions';
+
+            // Botão de Concluir
+            const completeButton = document.createElement('button');
+            completeButton.className = 'complete-btn';
+            completeButton.innerHTML = '✔';
+            completeButton.title = 'Marcar como concluída';
+
+            // Botão de Excluir
+            const deleteButton = document.createElement('button');
+            deleteButton.className = 'delete-btn';
+            deleteButton.innerHTML = '✖';
+            deleteButton.title = 'Excluir tarefa';
+
+            actionsDiv.appendChild(completeButton);
+            actionsDiv.appendChild(deleteButton);
+            listItem.appendChild(taskTextElement);
+            listItem.appendChild(actionsDiv);
+            
+            // --- EVENTOS ESPECÍFICOS DA TAREFA ---
+            
+            // 1. CLICAR NO TEXTO -> ABRIR SUB-NÍVEL 01
+            taskTextElement.addEventListener('click', () => {
+                currentTaskId = taskId; // Define o ID da tarefa atual
+                detailTitle.textContent = taskId; // Define o título na tela de detalhe
+                descriptionInput.value = loadDescription(taskId); // Carrega a descrição salva
+                switchView('detail');
+            });
+            
+            // 2. Marcar/Desmarcar
+            completeButton.addEventListener('click', () => {
+                listItem.classList.toggle('completed');
+            });
+
+            // 3. Remover Tarefa
+            deleteButton.addEventListener('click', () => {
+                taskList.removeChild(listItem);
+                deleteDescription(taskId); // Remove a descrição salva
+            });
+
+            return listItem;
+        }
+
+        // --- FUNÇÃO DE ADICIONAR TAREFA ---
+        function addTask() {
+            const text = taskInput.value.trim();
+
+            if (text === "") {
+                alert("Por favor, digite uma tarefa!");
+                return;
+            }
+            
+            // Previne tarefas duplicadas
+            if (loadDescription(text) !== '') {
+                alert("Esta tarefa já existe no histórico (ou no cache).");
+                return;
+            }
+
+            const newTask = createTaskElement(text);
+            taskList.appendChild(newTask);
+
+            taskInput.value = '';
+            taskInput.focus();
+        }
+
+        // --- EVENTOS GLOBAIS ---
+        
+        // Evento: Adicionar Tarefa
+        addButton.addEventListener('click', addTask);
+        taskInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                addTask();
+            }
+        });
+
+        // Evento: Voltar do Sub-Nível
+        backButton.addEventListener('click', () => {
+            switchView('main');
+            currentTaskId = null; // Limpa o ID da tarefa atual
+        });
+
+        // Evento: Salvar Descrição
+        saveButton.addEventListener('click', () => {
+            if (currentTaskId) {
+                saveDescription(currentTaskId, descriptionInput.value);
+                alert(`Descrição salva para: "${currentTaskId}"`);
+            }
+        });
+        
+        // --- INICIALIZAÇÃO: CARREGAR TAREFAS SALVAS ---
+        function loadTasksFromLocalStorage() {
+            // Itera sobre todas as chaves no localStorage
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                
+                // Assumimos que as chaves sem a descrição padrão são tarefas
+                // (Opcional: Filtrar apenas chaves que não são do seu interesse)
+                const description = localStorage.getItem(key);
+                if (key && description !== null) {
+                    // Adiciona a tarefa à lista principal
+                    taskList.appendChild(createTaskElement(key));
+                }
+            }
+        }
+
+        // Tarefas de Exemplo (executa apenas se o localStorage estiver vazio)
+        if (localStorage.length === 0) {
+            // Cria e salva as descrições de exemplo
+            saveDescription("Comprar café e pão ☕", "Verificar a marca Melitta. Comprar também um bolo de laranja.");
+            saveDescription("Finalizar relatório mensal 📊", "Incluir dados do Q3/2025. Entregar ao gestor até sexta-feira.");
+            
+            // Adiciona as tarefas de exemplo à lista visual (Recarrega o localStorage para pegar as chaves)
+            loadTasksFromLocalStorage();
+        } else {
+             loadTasksFromLocalStorage();
+        }
+        
+    </script>
+</body>
+</html>
